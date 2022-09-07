@@ -86,6 +86,9 @@ struct uvc_video {
 	struct uvc_device *uvc;
 	struct usb_ep *ep;
 
+	struct work_struct pump;
+	struct workqueue_struct *async_wq;
+
 	/* Frame parameters */
 	u8 bpp;
 	u32 fcc;
@@ -101,6 +104,8 @@ struct uvc_video {
 	struct uvc_request *ureq;
 	struct list_head req_free;
 	spinlock_t req_lock;
+
+	unsigned int req_int_count;
 
 	void (*encode) (struct usb_request *req, struct uvc_video *video,
 			struct uvc_buffer *buf);

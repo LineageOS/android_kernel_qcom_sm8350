@@ -16,6 +16,23 @@
       "message": "Tested on berlna",
       "revId": "6d5b948cbca4dca5a61aa1e156276961a5388e44",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "17dd1367_7fd0e582",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 16185
+      },
+      "writtenOn": "2026-12-09T06:33:18Z",
+      "side": 1,
+      "message": "this doesn\u0027t really smell quite right, there must be an upstream commit that handles similarly - but I really doubt the issue isn\u0027t a host issue? My berlin connects just fine on boot.",
+      "revId": "6d5b948cbca4dca5a61aa1e156276961a5388e44",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }

@@ -33,6 +33,23 @@
       "message": "this doesn\u0027t really smell quite right, there must be an upstream commit that handles similarly - but I really doubt the issue isn\u0027t a host issue? My berlin connects just fine on boot.",
       "revId": "6d5b948cbca4dca5a61aa1e156276961a5388e44",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e8cbc65e_e3321150",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 19979
+      },
+      "writtenOn": "2026-12-10T04:50:27Z",
+      "side": 1,
+      "message": "Maybe we can backport this https://github.com/LineageOS/android_kernel_qcom_sm8650/commit/512df95b9432e8ea5836533b3d3d61b972f04693",
+      "revId": "6d5b948cbca4dca5a61aa1e156276961a5388e44",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }

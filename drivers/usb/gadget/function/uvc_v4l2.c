@@ -107,7 +107,7 @@ static struct uvcg_frame *find_frame_by_index(struct uvc_device *uvc,
 	struct uvcg_frame *uframe = NULL;
 
 	list_for_each_entry(format, &uvc->header->formats, entry) {
-		if (format->fmt->type != uformat->type)
+		if (format->fmt != uformat)
 			continue;
 		list_for_each_entry(frame, &format->fmt->frames, entry) {
 			if (index == frame->frm->frame.b_frame_index) {
@@ -158,7 +158,7 @@ static struct uvcg_frame *find_closest_frame_by_size(struct uvc_device *uvc,
 	maxd = (unsigned int)-1;
 
 	list_for_each_entry(format, &uvc->header->formats, entry) {
-		if (format->fmt->type != uformat->type)
+		if (format->fmt != uformat)
 			continue;
 
 		list_for_each_entry(frame, &format->fmt->frames, entry) {
@@ -300,8 +300,8 @@ uvc_v4l2_set_format(struct file *file, void *fh, struct v4l2_format *fmt)
 		return ret;
 
 	video->fcc = fmt->fmt.pix.pixelformat;
-	video->bpp = fmt->fmt.pix.bytesperline * 8 / video->width;
 	video->width = fmt->fmt.pix.width;
+	video->bpp = fmt->fmt.pix.bytesperline * 8 / video->width;
 	video->height = fmt->fmt.pix.height;
 	video->imagesize = fmt->fmt.pix.sizeimage;
 
@@ -399,7 +399,6 @@ uvc_v4l2_enum_format(struct file *file, void *fh, struct v4l2_fmtdesc *f)
 	f->pixelformat = fmtdesc->fcc;
 
 	strscpy(f->description, fmtdesc->name, sizeof(f->description));
-	f->description[strlen(fmtdesc->name) - 1] = 0;
 
 	return 0;
 }

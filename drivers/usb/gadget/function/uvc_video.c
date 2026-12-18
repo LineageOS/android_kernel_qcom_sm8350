@@ -585,7 +585,8 @@ uvc_video_alloc_requests(struct uvc_video *video)
 	unsigned int i;
 	int ret = -ENOMEM;
 
-	BUG_ON(video->req_size);
+	if (WARN_ON_ONCE(video->req_size))
+		return -EBUSY;
 
 	req_size = video->ep->maxpacket
 		 * max_t(unsigned int, video->ep->maxburst, 1)
@@ -850,13 +851,18 @@ int uvcg_video_enable(struct uvc_video *video)
 	 * request handling thread will become active until this function
 	 * returns.
 	 */
+	if (video->is_enabled)
+		return -EBUSY;
+
 	video->is_enabled = true;
 
 	if ((ret = uvcg_queue_enable(&video->queue, 1)) < 0)
-		return ret;
+		goto err;
 
-	if ((ret = uvc_video_alloc_requests(video)) < 0)
-		return ret;
+	if ((ret = uvc_video_alloc_requests(video)) < 0) {
+		uvcg_queue_enable(&video->queue, 0);
+		goto err;
+	}
 
 	if (video->max_payload_size) {
 		video->encode = uvc_video_encode_bulk;
@@ -876,6 +882,10 @@ int uvcg_video_enable(struct uvc_video *video)
 		uvcg_queue_cancel(&video->queue, 0);
 
 	return 0;
+
+err:
+	video->is_enabled = false;
+	return ret;
 }
 
 /*

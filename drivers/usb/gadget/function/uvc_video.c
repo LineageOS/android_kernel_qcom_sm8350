@@ -242,8 +242,11 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 {
 	int ret;
 
+	/* dropped by uvc_video_complete(), or here if the queueing fails */
+	kref_get(&video->uvc->ref);
 	ret = usb_ep_queue(video->ep, req, GFP_ATOMIC);
 	if (ret < 0) {
+		uvc_device_put(video->uvc);
 		uvcg_err(&video->uvc->func, "Failed to queue request (%d).\n",
 			 ret);
 
@@ -353,7 +356,7 @@ static void uvc_video_ep_queue_initial_requests(struct uvc_video *video)
 }
 
 static void
-uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
+__uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 {
 	struct uvc_request *ureq = req->context;
 	struct uvc_video *video = ureq->video;
@@ -467,6 +470,21 @@ uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 	spin_unlock_irqrestore(&video->req_lock, flags);
 	if (ret < 0)
 		uvcg_queue_cancel(queue, 0);
+}
+
+/*
+ * dwc3_remove_requests() leaves the requests on its lists while dwc3-msm is in
+ * LPM, so a completion can run after uvc_free(). Every queued request holds a
+ * reference on the uvc_device; the put is the last access to it.
+ */
+static void
+uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
+{
+	struct uvc_request *ureq = req->context;
+	struct uvc_device *uvc = ureq->video->uvc;
+
+	__uvc_video_complete(ep, req);
+	uvc_device_put(uvc);
 }
 
 static int

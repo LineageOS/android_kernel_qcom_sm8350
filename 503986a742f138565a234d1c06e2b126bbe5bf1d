@@ -50,6 +50,23 @@
       "message": "Also please write your own messages and don\u0027t just copy paste answers from llm, it\u0027s very disrespectful",
       "revId": "503986a742f138565a234d1c06e2b126bbe5bf1d",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "9121cfc1_8531af60",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 39062
+      },
+      "writtenOn": "2026-12-18T12:27:32Z",
+      "side": 1,
+      "message": "Hello.\nSorry, I meant no disrispect. First time LineageOS user \u0026 contributor, first time using Gerrit and last time I\u0027ve seen C(pp) was high-school 😉. \nI was just motivated to use my phone as a Webcam and was really excited when I found a way to do it. I wanted to share the solution since it took 12h of work even with the LLM.\nI am  happy to follow the \"right\" path - thanks for all the guidance. I am rebuilding the solution on top of mentioned changes as we speak. I will test it and come back with working \u0026 tested version.",
+      "revId": "503986a742f138565a234d1c06e2b126bbe5bf1d",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }

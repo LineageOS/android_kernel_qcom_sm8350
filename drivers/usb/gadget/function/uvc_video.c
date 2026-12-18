@@ -250,12 +250,12 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 		uvcg_err(&video->uvc->func, "Failed to queue request (%d).\n",
 			 ret);
 
-		/* If the endpoint is disabled the descriptor may be NULL. */
-		if (video->ep->desc) {
-			/* Isochronous endpoints can't be halted. */
-			if (usb_endpoint_xfer_bulk(video->ep->desc))
-				usb_ep_set_halt(video->ep);
-		}
+		/*
+		 * Isochronous endpoints can't be halted. ep->desc is NULL
+		 * once the endpoint is disabled, so do not look at it.
+		 */
+		if (video->max_payload_size)
+			usb_ep_set_halt(video->ep);
 		return ret;
 	}
 

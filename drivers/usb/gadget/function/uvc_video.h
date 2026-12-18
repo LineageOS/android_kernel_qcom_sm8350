@@ -17,6 +17,9 @@ struct uvc_video;
 int uvcg_video_enable(struct uvc_video *video);
 int uvcg_video_disable(struct uvc_video *video);
 
+void uvcg_video_kick_pump(struct uvc_video *video);
+void uvcg_video_destroy_wq(struct uvc_video *video);
+
 int uvcg_video_init(struct uvc_video *video, struct uvc_device *uvc);
 
 #endif /* __UVC_VIDEO_H__ */

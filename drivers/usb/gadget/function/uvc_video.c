@@ -355,6 +355,41 @@ static int uvc_video_ep_queue_requests(struct uvc_video *video)
 	return 0;
 }
 
+/*
+ * A completion can run after uvc_unbind() destroyed the workqueue (requests
+ * held by the UDC in LPM), so the pointer is only used under req_lock.
+ */
+static void uvc_video_queue_pump(struct uvc_video *video)
+{
+	lockdep_assert_held(&video->req_lock);
+
+	if (video->async_wq)
+		queue_work(video->async_wq, &video->pump);
+}
+
+void uvcg_video_kick_pump(struct uvc_video *video)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&video->req_lock, flags);
+	uvc_video_queue_pump(video);
+	spin_unlock_irqrestore(&video->req_lock, flags);
+}
+
+void uvcg_video_destroy_wq(struct uvc_video *video)
+{
+	struct workqueue_struct *wq;
+	unsigned long flags;
+
+	spin_lock_irqsave(&video->req_lock, flags);
+	wq = video->async_wq;
+	video->async_wq = NULL;
+	spin_unlock_irqrestore(&video->req_lock, flags);
+
+	if (wq)
+		destroy_workqueue(wq);
+}
+
 static void
 __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 {
@@ -456,7 +491,7 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 			 * dequeue -> queue -> dequeue flow of uvc buffers will not
 			 * happen.
 			 */
-			queue_work(video->async_wq, &video->pump);
+			uvc_video_queue_pump(video);
 		}
 		/*
 		 * Queue to the endpoint. The actual queueing to ep will

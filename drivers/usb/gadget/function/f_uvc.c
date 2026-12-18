@@ -839,10 +839,7 @@ uvc_function_bind(struct usb_configuration *c, struct usb_function *f)
 	return 0;
 
 error:
-	if (uvc->video.async_wq) {
-		destroy_workqueue(uvc->video.async_wq);
-		uvc->video.async_wq = NULL;
-	}
+	uvcg_video_destroy_wq(&uvc->video);
 	v4l2_device_unregister(&uvc->v4l2_dev);
 
 	if (uvc->control_req)
@@ -995,10 +992,7 @@ static void uvc_unbind(struct usb_configuration *c, struct usb_function *f)
 	connected = uvc->func_connected;
 	mutex_unlock(&uvc->lock);
 
-	if (video->async_wq) {
-		destroy_workqueue(video->async_wq);
-		video->async_wq = NULL;
-	}
+	uvcg_video_destroy_wq(video);
 
 	/* If we know we're connected via v4l2, then there should be a cleanup
 	 * of the device from userspace either via UVC_EVENT_DISCONNECT or

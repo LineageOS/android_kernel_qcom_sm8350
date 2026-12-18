@@ -33,6 +33,23 @@
       "message": "I suggest you to take a look at https://review.lineageos.org/q/topic:%22sm8450-ack-5_10-uvc-backport%22 and try to pick the changes from there, keeping the commit metadata.",
       "revId": "503986a742f138565a234d1c06e2b126bbe5bf1d",
       "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "a6295109_6587f4bf",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 4550
+      },
+      "writtenOn": "2026-12-18T12:18:29Z",
+      "side": 1,
+      "message": "Also please write your own messages and don\u0027t just copy paste answers from llm, it\u0027s very disrespectful",
+      "revId": "503986a742f138565a234d1c06e2b126bbe5bf1d",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
     }
   ]
 }

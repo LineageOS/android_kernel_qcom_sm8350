@@ -481,10 +481,11 @@ uvc_v4l2_streamon(struct file *file, void *fh, enum v4l2_buf_type type)
 
 	/*
 	 * Complete the alternate setting selection setup phase now that
-	 * userspace is ready to provide video frames.
+	 * userspace is ready to provide video frames. The host may select
+	 * alt 0 right after the status stage, so set the state first.
 	 */
-	uvc_function_setup_continue(uvc, 0);
 	uvc->state = UVC_STATE_STREAMING;
+	uvc_function_setup_continue(uvc, 0);
 
 	return 0;
 }

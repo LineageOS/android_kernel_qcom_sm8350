@@ -390,8 +390,15 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 		break;
 
 	case -EXDEV:
+		/*
+		 * Missed isochronous interval: only this request's data is
+		 * lost. Do not set UVC_QUEUE_DROP_INCOMPLETE: the flag is not
+		 * tied to the frame the request belonged to, so the next
+		 * encode would end whatever frame it works on after one
+		 * request, without the EOF bit. dwc3 reports -EXDEV for
+		 * requests queued with no_interrupt.
+		 */
 		uvcg_dbg(&video->uvc->func, "VS request missed xfer.\n");
-		queue->flags |= UVC_QUEUE_DROP_INCOMPLETE;
 		break;
 
 	case -ESHUTDOWN:	/* disconnect from host. */

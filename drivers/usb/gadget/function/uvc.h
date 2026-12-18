@@ -116,6 +116,7 @@ struct uvc_video {
 	 */
 	struct list_head req_ready;
 	spinlock_t req_lock;
+	unsigned int req_inflight;	/* isoc requests queued to the UDC, under req_lock */
 
 	unsigned int req_int_count;
 

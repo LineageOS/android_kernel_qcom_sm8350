@@ -256,9 +256,11 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 			if (usb_endpoint_xfer_bulk(video->ep->desc))
 				usb_ep_set_halt(video->ep);
 		}
+		return ret;
 	}
 
-	return ret;
+	video->req_inflight++;
+	return 0;
 }
 
 /* This function must be called with video->req_lock held. */
@@ -312,47 +314,45 @@ static int uvcg_video_usb_req_queue(struct uvc_video *video,
 }
 
 /*
- * Must only be called from uvcg_video_enable - since after that we only want to
- * queue requests to the endpoint from the uvc_video_complete complete handler.
- * This function is needed in order to 'kick start' the flow of requests from
- * gadget driver to the usb controller.
+ * Queue up to half of the requests to the endpoint, encoded ones from req_ready
+ * first, then empty ones from req_free. We keep the other half free for the
+ * pump to encode into, otherwise we would always end up queueing 0 length
+ * requests. A request the endpoint refuses goes back to where it came from.
+ *
+ * Called from uvcg_video_enable() to kick start the flow of requests from the
+ * gadget driver to the usb controller, and from the pump when no request is
+ * left on the endpoint: after that only the uvc_video_complete handler queues
+ * to the endpoint. Must be called with video->req_lock held.
  */
-static void uvc_video_ep_queue_initial_requests(struct uvc_video *video)
+static int uvc_video_ep_queue_requests(struct uvc_video *video)
 {
-	struct usb_request *req = NULL;
-	unsigned long flags = 0;
-	unsigned int count = 0;
-	int ret = 0;
+	unsigned int count = video->uvc_num_requests / 2;
+	struct usb_request *req;
+	struct list_head *list;
+	int ret;
 
-	/*
-	 * We only queue half of the free list since we still want to have
-	 * some free usb_requests in the free list for the video_pump async_wq
-	 * thread to encode uvc buffers into. Otherwise we could get into a
-	 * situation where the free list does not have any usb requests to
-	 * encode into - we always end up queueing 0 length requests to the
-	 * end point.
-	 */
-	unsigned int half_list_size = video->uvc_num_requests / 2;
-
-	spin_lock_irqsave(&video->req_lock, flags);
-	/*
-	 * Take these requests off the free list and queue them all to the
-	 * endpoint. Since we queue 0 length requests with the req_lock held,
-	 * there isn't any 'data' race involved here with the complete handler.
-	 */
-	while (count < half_list_size) {
-		req = list_first_entry(&video->req_free, struct usb_request,
-					list);
-		list_del(&req->list);
-		req->length = 0;
-		ret = uvcg_video_ep_queue(video, req);
-		if (ret < 0) {
-			uvcg_queue_cancel(&video->queue, 0);
+	while (count--) {
+		list = list_empty(&video->req_ready) ?
+			&video->req_free : &video->req_ready;
+		if (list_empty(list))
 			break;
+
+		req = list_first_entry(list, struct usb_request, list);
+		list_del(&req->list);
+		if (list == &video->req_free) {
+			req->length = 0;
+			req->no_interrupt = 0;
+			ret = uvcg_video_ep_queue(video, req);
+		} else {
+			ret = uvcg_video_usb_req_queue(video, req, true);
 		}
-		count++;
+		if (ret < 0) {
+			list_add(&req->list, list);
+			return ret;
+		}
 	}
-	spin_unlock_irqrestore(&video->req_lock, flags);
+
+	return 0;
 }
 
 static void
@@ -367,6 +367,8 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 	int ret = 0;
 
 	spin_lock_irqsave(&video->req_lock, flags);
+	if (video->req_inflight)
+		video->req_inflight--;
 	if (!video->is_enabled) {
 		/*
 		 * When is_enabled is false, uvcg_video_disable() ensures
@@ -457,11 +459,16 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 		ret = uvcg_video_usb_req_queue(video, to_queue, !is_bulk);
 		if (ret < 0) {
 			/*
-			 * Endpoint error, but the stream is still enabled.
-			 * Put request back in req_free for it to be cleaned
-			 * up later.
+			 * Endpoint error (-EAGAIN while the controller is
+			 * suspended), but the stream is still enabled. Keep
+			 * the request in rotation: an encoded one goes back
+			 * to the head of req_ready, and the pump queues it
+			 * again once no request is left on the endpoint.
 			 */
-			list_add_tail(&to_queue->list, &video->req_free);
+			if (to_queue == req)
+				list_add_tail(&req->list, &video->req_free);
+			else
+				list_add(&to_queue->list, &video->req_ready);
 		}
 	} else {
 		uvc_video_free_request(ureq, ep);
@@ -580,6 +587,17 @@ static void uvcg_video_pump(struct work_struct *work)
 	while (true) {
 		if (!video->ep->enabled)
 			return;
+
+		/*
+		 * Isoc requests reach the endpoint only from the complete
+		 * handler: if none is left there, restart the flow.
+		 */
+		if (!is_bulk) {
+			spin_lock_irqsave(&video->req_lock, flags);
+			if (video->is_enabled && !video->req_inflight)
+				uvc_video_ep_queue_requests(video);
+			spin_unlock_irqrestore(&video->req_lock, flags);
+		}
 
 		/*
 		 * Check is_enabled and retrieve the first available USB
@@ -731,6 +749,7 @@ uvcg_video_disable(struct uvc_video *video)
  */
 int uvcg_video_enable(struct uvc_video *video)
 {
+	unsigned long flags;
 	int ret;
 
 	if (video->ep == NULL) {
@@ -761,10 +780,15 @@ int uvcg_video_enable(struct uvc_video *video)
 			uvc_video_encode_isoc_sg : uvc_video_encode_isoc;
 
 	video->req_int_count = 0;
+	video->req_inflight = 0;
 
-	uvc_video_ep_queue_initial_requests(video);
+	spin_lock_irqsave(&video->req_lock, flags);
+	ret = uvc_video_ep_queue_requests(video);
+	spin_unlock_irqrestore(&video->req_lock, flags);
+	if (ret < 0)
+		uvcg_queue_cancel(&video->queue, 0);
 
-	return ret;
+	return 0;
 }
 
 /*

@@ -550,9 +550,10 @@ uvc_video_alloc_requests(struct uvc_video *video)
 
 		list_add_tail(&ureq->req->list, &video->req_free);
 		/* req_size/PAGE_SIZE + 1 for overruns and + 1 for header */
-		sg_alloc_table(&ureq->sgt,
-			       DIV_ROUND_UP(req_size - UVCG_REQUEST_HEADER_LEN,
-					    PAGE_SIZE) + 2, GFP_KERNEL);
+		if (sg_alloc_table(&ureq->sgt,
+				   DIV_ROUND_UP(req_size - UVCG_REQUEST_HEADER_LEN,
+						PAGE_SIZE) + 2, GFP_KERNEL))
+			goto error;
 	}
 
 	video->req_size = req_size;

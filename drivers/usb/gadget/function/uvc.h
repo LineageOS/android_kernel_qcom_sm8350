@@ -60,8 +60,14 @@ extern unsigned int uvc_gadget_trace_param;
 	dev_info(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
 #define uvcg_warn(f, fmt, args...) \
 	dev_warn(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
+#define uvcg_warn_ratelimited(f, fmt, args...) \
+	dev_warn_ratelimited(&(f)->config->cdev->gadget->dev, "%s: " fmt, \
+			     (f)->name, ##args)
 #define uvcg_err(f, fmt, args...) \
 	dev_err(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
+#define uvcg_err_ratelimited(f, fmt, args...) \
+	dev_err_ratelimited(&(f)->config->cdev->gadget->dev, "%s: " fmt, \
+			    (f)->name, ##args)
 
 /* ------------------------------------------------------------------------
  * Driver specific constants
@@ -90,6 +96,8 @@ struct uvc_video {
 	struct usb_ep *ep;
 
 	struct work_struct pump;
+	struct delayed_work pump_retry;
+	unsigned int retry_ms;	/* backoff of pump_retry, under req_lock */
 	struct workqueue_struct *async_wq;
 
 	/* Frame parameters */
@@ -116,6 +124,7 @@ struct uvc_video {
 	 */
 	struct list_head req_ready;
 	spinlock_t req_lock;
+	unsigned int req_inflight;	/* isoc requests queued to the UDC, under req_lock */
 
 	unsigned int req_int_count;
 

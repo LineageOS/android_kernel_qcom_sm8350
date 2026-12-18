@@ -580,7 +580,7 @@ static void uvcg_video_pump(struct work_struct *work)
 	/* video->max_payload_size is only set when using bulk transfer */
 	bool is_bulk = video->max_payload_size;
 	struct usb_request *req = NULL;
-	struct uvc_buffer *buf;
+	struct uvc_buffer *buf, *last_buf = NULL;
 	unsigned long flags;
 	int ret = 0;
 
@@ -657,11 +657,24 @@ static void uvcg_video_pump(struct work_struct *work)
 		return;
 
 	spin_lock_irqsave(&video->req_lock, flags);
-	if (video->is_enabled)
+	if (video->is_enabled) {
 		list_add_tail(&req->list, &video->req_free);
-	else
+	} else {
+		/*
+		 * uvcg_video_disable() collected last_buf before this encode
+		 * set it, and the buffer is off the queue already: return it
+		 * here, the request that holds it is freed.
+		 */
+		last_buf = ((struct uvc_request *)req->context)->last_buf;
 		uvc_video_free_request(req->context, video->ep);
+	}
 	spin_unlock_irqrestore(&video->req_lock, flags);
+
+	if (last_buf) {
+		spin_lock_irqsave(&queue->irqlock, flags);
+		uvcg_complete_buffer(queue, last_buf);
+		spin_unlock_irqrestore(&queue->irqlock, flags);
+	}
 }
 
 /*

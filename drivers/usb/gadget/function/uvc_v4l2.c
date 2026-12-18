@@ -217,12 +217,21 @@ uvc_v4l2_querycap(struct file *file, void *fh, struct v4l2_capability *cap)
 {
 	struct video_device *vdev = video_devdata(file);
 	struct uvc_device *uvc = video_get_drvdata(vdev);
-	struct usb_composite_dev *cdev = uvc->func.config->cdev;
+	struct usb_composite_dev *cdev;
 
+	/* cdev->gadget and func.config go away in unbind */
+	mutex_lock(&uvc->lock);
+	if (uvc->func_unbound) {
+		mutex_unlock(&uvc->lock);
+		return -ENODEV;
+	}
+
+	cdev = uvc->func.config->cdev;
 	strscpy(cap->driver, "g_uvc", sizeof(cap->driver));
 	strscpy(cap->card, cdev->gadget->name, sizeof(cap->card));
 	strscpy(cap->bus_info, dev_name(&cdev->gadget->dev),
 		sizeof(cap->bus_info));
+	mutex_unlock(&uvc->lock);
 	return 0;
 }
 
@@ -572,10 +581,15 @@ uvc_v4l2_ioctl_default(struct file *file, void *fh, bool valid_prio,
 {
 	struct video_device *vdev = video_devdata(file);
 	struct uvc_device *uvc = video_get_drvdata(vdev);
+	long ret;
 
 	switch (cmd) {
 	case UVCIOC_SEND_RESPONSE:
-		return uvc_send_response(uvc, arg);
+		/* cdev->gadget and func.config go away in unbind */
+		mutex_lock(&uvc->lock);
+		ret = uvc->func_unbound ? -ENODEV : uvc_send_response(uvc, arg);
+		mutex_unlock(&uvc->lock);
+		return ret;
 
 	default:
 		return -ENOIOCTLCMD;

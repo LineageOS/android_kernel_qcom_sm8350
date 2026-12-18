@@ -246,7 +246,6 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 	kref_get(&video->uvc->ref);
 	ret = usb_ep_queue(video->ep, req, GFP_ATOMIC);
 	if (ret < 0) {
-		uvc_device_put(video->uvc);
 		uvcg_err_ratelimited(&video->uvc->func,
 				     "Failed to queue request (%d).\n", ret);
 
@@ -256,6 +255,7 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 		 */
 		if (video->max_payload_size)
 			usb_ep_set_halt(video->ep);
+		uvc_device_put(video->uvc);
 		return ret;
 	}
 

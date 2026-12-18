@@ -839,13 +839,23 @@ uvc_function_bind(struct usb_configuration *c, struct usb_function *f)
 	return 0;
 
 error:
+	uvcg_video_destroy_wq(&uvc->video);
 	v4l2_device_unregister(&uvc->v4l2_dev);
 
 	if (uvc->control_req)
 		usb_ep_free_request(cdev->gadget->ep0, uvc->control_req);
 	kfree(uvc->control_buf);
+	uvc->control_req = NULL;
+	uvc->control_buf = NULL;
 
 	usb_free_all_descriptors(f);
+
+	/*
+	 * usb_add_function() deactivated the gadget before calling bind and
+	 * does not undo that when bind fails.
+	 */
+	if (f->bind_deactivated)
+		usb_function_activate(f);
 	return ret;
 }
 
@@ -982,8 +992,7 @@ static void uvc_unbind(struct usb_configuration *c, struct usb_function *f)
 	connected = uvc->func_connected;
 	mutex_unlock(&uvc->lock);
 
-	if (video->async_wq)
-		destroy_workqueue(video->async_wq);
+	uvcg_video_destroy_wq(video);
 
 	/* If we know we're connected via v4l2, then there should be a cleanup
 	 * of the device from userspace either via UVC_EVENT_DISCONNECT or
@@ -1036,6 +1045,8 @@ static void uvc_unbind(struct usb_configuration *c, struct usb_function *f)
 
 	usb_ep_free_request(cdev->gadget->ep0, uvc->control_req);
 	kfree(uvc->control_buf);
+	uvc->control_req = NULL;
+	uvc->control_buf = NULL;
 
 	usb_free_all_descriptors(f);
 }

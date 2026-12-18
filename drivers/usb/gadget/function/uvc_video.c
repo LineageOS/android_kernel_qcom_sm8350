@@ -247,8 +247,8 @@ static int uvcg_video_ep_queue(struct uvc_video *video, struct usb_request *req)
 	ret = usb_ep_queue(video->ep, req, GFP_ATOMIC);
 	if (ret < 0) {
 		uvc_device_put(video->uvc);
-		uvcg_err(&video->uvc->func, "Failed to queue request (%d).\n",
-			 ret);
+		uvcg_err_ratelimited(&video->uvc->func,
+				     "Failed to queue request (%d).\n", ret);
 
 		/*
 		 * Isochronous endpoints can't be halted. ep->desc is NULL
@@ -474,9 +474,9 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 		break;
 
 	default:
-		uvcg_warn(&video->uvc->func,
-			  "VS request completed with status %d.\n",
-			  req->status);
+		uvcg_warn_ratelimited(&video->uvc->func,
+				      "VS request completed with status %d.\n",
+				      req->status);
 		uvcg_queue_cancel(queue, 0);
 	}
 

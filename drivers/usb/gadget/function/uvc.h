@@ -60,8 +60,14 @@ extern unsigned int uvc_gadget_trace_param;
 	dev_info(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
 #define uvcg_warn(f, fmt, args...) \
 	dev_warn(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
+#define uvcg_warn_ratelimited(f, fmt, args...) \
+	dev_warn_ratelimited(&(f)->config->cdev->gadget->dev, "%s: " fmt, \
+			     (f)->name, ##args)
 #define uvcg_err(f, fmt, args...) \
 	dev_err(&(f)->config->cdev->gadget->dev, "%s: " fmt, (f)->name, ##args)
+#define uvcg_err_ratelimited(f, fmt, args...) \
+	dev_err_ratelimited(&(f)->config->cdev->gadget->dev, "%s: " fmt, \
+			    (f)->name, ##args)
 
 /* ------------------------------------------------------------------------
  * Driver specific constants

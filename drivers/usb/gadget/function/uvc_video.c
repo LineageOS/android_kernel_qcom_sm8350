@@ -386,8 +386,40 @@ void uvcg_video_destroy_wq(struct uvc_video *video)
 	video->async_wq = NULL;
 	spin_unlock_irqrestore(&video->req_lock, flags);
 
-	if (wq)
+	if (wq) {
+		cancel_delayed_work_sync(&video->pump_retry);
 		destroy_workqueue(wq);
+	}
+}
+
+/*
+ * The endpoint refused the requests (-EAGAIN while the controller is
+ * suspended). Nothing is left on it, so no completion will start the pump
+ * again, and with every buffer encoded userspace has nothing to queue.
+ * Poll with a backoff of 10 ms up to 320 ms until the endpoint takes them.
+ * Must be called with req_lock held.
+ */
+static void uvc_video_retry_pump(struct uvc_video *video)
+{
+	if (!video->is_enabled || !video->async_wq ||
+	    delayed_work_pending(&video->pump_retry))
+		return;
+
+	video->retry_ms = video->retry_ms ? min(video->retry_ms * 2, 320u) : 10;
+	queue_delayed_work(video->async_wq, &video->pump_retry,
+			   msecs_to_jiffies(video->retry_ms));
+}
+
+static void uvc_video_retry_work(struct work_struct *work)
+{
+	struct uvc_video *video = container_of(to_delayed_work(work),
+					       struct uvc_video, pump_retry);
+	unsigned long flags;
+
+	spin_lock_irqsave(&video->req_lock, flags);
+	if (video->is_enabled)
+		uvc_video_queue_pump(video);
+	spin_unlock_irqrestore(&video->req_lock, flags);
 }
 
 static void
@@ -511,6 +543,7 @@ __uvc_video_complete(struct usb_ep *ep, struct usb_request *req)
 				list_add_tail(&req->list, &video->req_free);
 			else
 				list_add(&to_queue->list, &video->req_ready);
+			uvc_video_retry_pump(video);
 		}
 	} else {
 		uvc_video_free_request(ureq, ep);
@@ -638,8 +671,12 @@ static void uvcg_video_pump(struct work_struct *work)
 		 */
 		if (!is_bulk) {
 			spin_lock_irqsave(&video->req_lock, flags);
-			if (video->is_enabled && !video->req_inflight)
-				uvc_video_ep_queue_requests(video);
+			if (video->is_enabled && !video->req_inflight) {
+				if (uvc_video_ep_queue_requests(video) < 0)
+					uvc_video_retry_pump(video);
+				else
+					video->retry_ms = 0;
+			}
 			spin_unlock_irqrestore(&video->req_lock, flags);
 		}
 
@@ -758,6 +795,7 @@ uvcg_video_disable(struct uvc_video *video)
 	}
 	spin_unlock_irqrestore(&video->req_lock, flags);
 
+	cancel_delayed_work_sync(&video->pump_retry);
 	cancel_work_sync(&video->pump);
 	uvcg_queue_cancel(&video->queue, 0);
 
@@ -843,6 +881,7 @@ int uvcg_video_enable(struct uvc_video *video)
 
 	video->req_int_count = 0;
 	video->req_inflight = 0;
+	video->retry_ms = 0;
 
 	spin_lock_irqsave(&video->req_lock, flags);
 	ret = uvc_video_ep_queue_requests(video);
@@ -868,6 +907,7 @@ int uvcg_video_init(struct uvc_video *video, struct uvc_device *uvc)
 	INIT_LIST_HEAD(&video->req_ready);
 	spin_lock_init(&video->req_lock);
 	INIT_WORK(&video->pump, uvcg_video_pump);
+	INIT_DELAYED_WORK(&video->pump_retry, uvc_video_retry_work);
 
 	/* Allocate a work queue for asynchronous video pump handler. */
 	video->async_wq = alloc_workqueue("uvcgadget", WQ_UNBOUND | WQ_HIGHPRI, 0);

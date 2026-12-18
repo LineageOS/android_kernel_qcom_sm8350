@@ -90,6 +90,8 @@ struct uvc_video {
 	struct usb_ep *ep;
 
 	struct work_struct pump;
+	struct delayed_work pump_retry;
+	unsigned int retry_ms;	/* backoff of pump_retry, under req_lock */
 	struct workqueue_struct *async_wq;
 
 	/* Frame parameters */
